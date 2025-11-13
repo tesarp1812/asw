@@ -1,6 +1,11 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
+import { CacheService } from '../common/cache/cache.service';
 import { UsersService } from '../users/users.service';
 import { TagsService } from '../tags/tags.service';
 import { CreatePostDto } from './dto/create-post.dto';
@@ -18,6 +23,7 @@ export class PostsService {
     private readonly dataSource: DataSource,
     private readonly tagsService: TagsService,
     private readonly usersService: UsersService,
+    private readonly cacheService: CacheService,
   ) {}
 
   async createPostWithTags(
@@ -69,6 +75,10 @@ export class PostsService {
 
       await queryRunner.commitTransaction();
 
+      if (status === PostStatus.Published) {
+        await this.cacheService.invalidatePattern('posts:list:*');
+      }
+
       return this.findById(saved.id);
     } catch (error) {
       await queryRunner.rollbackTransaction();
@@ -109,6 +119,8 @@ export class PostsService {
       }
 
       await queryRunner.commitTransaction();
+      await this.cacheService.invalidatePattern('posts:list:*');
+
       return this.findById(post.id);
     } catch (error) {
       await queryRunner.rollbackTransaction();
@@ -135,6 +147,19 @@ export class PostsService {
     const page = query.page ?? 1;
     const limit = query.limit ?? 10;
     const tagKey = query.tag ? query.tag.toLowerCase() : 'all';
+    const cacheKey = `posts:list:${page}:${tagKey}`;
+
+    const cached = await this.cacheService.get<{
+      data: Post[];
+      total: number;
+      page: number;
+      limit: number;
+    }>(cacheKey);
+
+    if (cached) {
+      return cached;
+    }
+
     const qb = this.postsRepository
       .createQueryBuilder('post')
       .leftJoinAndSelect('post.tags', 'tag')
@@ -149,6 +174,8 @@ export class PostsService {
     }
 
     const [data, total] = await qb.getManyAndCount();
-    return { data, total, page, limit };
+    const response = { data, total, page, limit };
+    await this.cacheService.set(cacheKey, response);
+    return response;
   }
 }

@@ -5,12 +5,14 @@ import { PostsService } from './posts.service';
 import { Post } from './entities/post.entity';
 import { TagsModule } from '../tags/tags.module';
 import { UsersModule } from '../users/users.module';
+import { CommonModule } from '../common/common.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([Post]),
     TagsModule,
     UsersModule,
+    CommonModule,
   ],
   controllers: [PostsController],
   providers: [PostsService],
