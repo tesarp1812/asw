@@ -4,6 +4,8 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import * as redisStore from 'cache-manager-ioredis';
 
+import { UsersModule } from './users/users.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
@@ -26,6 +28,7 @@ import * as redisStore from 'cache-manager-ioredis';
       ttl: 60,
       isGlobal: true,
     }),
+    UsersModule,
   ],
 })
 export class AppModule {}
